@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Anut &amp; Chananda — Wedding Invitation | 17 January 2027</title>
-  <meta name="description" content="ขอเรียนเชิญร่วมเป็นเกียรติในงานมงคลสมรส นางสาวชนันดา ศรีคงไทย (โบว์) และ นายอนุตร เรืองสว่าง (อัน) วันอาทิตย์ที่ 17 มกราคม 2570" />
+  <meta name="description" content="ขอเรียนเชิญร่วมเป็นเกียรติในงานมงคลสมรส นางสาวชนันดา ศรีคงไทย (โบว์) และ นายอนุตร เรืองสว่าง (อ้น) วันอาทิตย์ที่ 17 มกราคม 2570" />
   <meta property="og:title" content="Anut &amp; Chananda — Wedding Invitation" />
   <meta property="og:description" content="วันอาทิตย์ที่ 17 มกราคม 2570 เวลา 07:15 น. ณ บ้านเลขที่ 104 ต.น้ำทรง อ.พยุหะคีรี จ.นครสวรรค์" />
   <meta property="og:image" content="assets/hero.jpg" />
@@ -1560,7 +1560,7 @@
 <body class="lock-scroll">
 
   <!-- Background Audio -->
-  <audio id="bg-music" src="assets/music.mp3" loop preload="none"></audio>
+  <audio id="bg-music" src="assets/music.mp3?v=2" loop preload="auto" playsinline></audio>
 
   <!-- ======================================================================
        COVER ENVELOPE OVERLAY
@@ -1707,7 +1707,7 @@
                 <ul class="host-list">
                   <li>วิรเชษฐ์ ศรีคงไทย</li>
                   <li>พนิดา ศรีคงไทย</li>
-                  <li>ลำพอง จันพงษ์ <span class="host-role">(คุณยาย)</span></li>
+                  <li>ลำพอง จีนพงษ์ <span class="host-role">(คุณยาย)</span></li>
                 </ul>
               </div>
 
@@ -1748,7 +1748,7 @@
                     <path d="M110 7l1.3 3.2L114.5 11.5l-3.2 1.3L110 16l-1.3-3.2-3.2-1.3 3.2-1.3L110 7z" fill="#d9c282"/>
                   </svg>
                 </div>
-                <p class="name-line">นายอนุตร เรืองสว่าง <span class="name-nick">(อัน)</span></p>
+                <p class="name-line">นายอนุตร เรืองสว่าง <span class="name-nick">(อ้น)</span></p>
               </div>
 
               <div class="invite-event-strip">
@@ -1828,12 +1828,12 @@
 
           <article class="couple-card reveal">
             <div class="couple-photo-wrap">
-              <img src="assets/groom.jpg" alt="นายอนุตร เรืองสว่าง (อัน)" loading="lazy" />
+              <img src="assets/groom.jpg" alt="นายอนุตร เรืองสว่าง (อ้น)" loading="lazy" />
             </div>
             <div class="couple-info">
               <p class="couple-role">The Groom</p>
               <h3 class="couple-name">นายอนุตร เรืองสว่าง</h3>
-              <p class="couple-nick">( อัน )</p>
+              <p class="couple-nick">( อ้น )</p>
             </div>
           </article>
         </div>
@@ -2075,7 +2075,7 @@
                 id="guest-message"
                 name="message"
                 class="form-control"
-                placeholder="เขียนคำอวยพรให้โบว์และอันได้เลยค่ะ/ครับ (ข้อความจะถูกเก็บเป็นส่วนตัวสำหรับบ่าวสาว)"
+                placeholder="เขียนคำอวยพรให้โบว์และอ้นได้เลยค่ะ/ครับ (ข้อความจะถูกเก็บเป็นส่วนตัวสำหรับบ่าวสาว)"
               ></textarea>
             </div>
 
@@ -2201,11 +2201,14 @@
       const modalCloseBtn = document.getElementById('modal-close-btn');
 
       let isMusicPlaying = false;
+      let userWantsMusic = false;
+      let musicRetryCount = 0;
+      let lastMusicTime = 0;
       let isSubmitting = false;
       let compressedSlip = null; // { dataUrl, base64, mime, name, sizeKB }
 
       /* --------------------------------------------------------------------
-         1. COVER ENVELOPE & BACKGROUND MUSIC
+         1. COVER ENVELOPE & BACKGROUND MUSIC (RESILIENT PLAYBACK & LOOP)
          -------------------------------------------------------------------- */
       function updateMusicUI(playing) {
         isMusicPlaying = playing;
@@ -2217,14 +2220,88 @@
 
       function tryPlayMusic() {
         if (!bgMusic) return;
+        userWantsMusic = true;
         const playPromise = bgMusic.play();
         if (playPromise && typeof playPromise.then === 'function') {
           playPromise
-            .then(function () { updateMusicUI(true); })
-            .catch(function () { updateMusicUI(false); });
+            .then(function () {
+              musicRetryCount = 0;
+              updateMusicUI(true);
+            })
+            .catch(function () {
+              updateMusicUI(false);
+            });
         } else {
           updateMusicUI(true);
         }
+      }
+
+      function recoverMusicPlayback() {
+        if (!bgMusic || !userWantsMusic || document.hidden) return;
+        if (musicRetryCount >= 4) return;
+        musicRetryCount++;
+        const resumeAt = lastMusicTime > 0 ? lastMusicTime : (bgMusic.currentTime || 0);
+        try {
+          bgMusic.load();
+          bgMusic.addEventListener('canplay', function onCanPlay() {
+            bgMusic.removeEventListener('canplay', onCanPlay);
+            try {
+              if (resumeAt > 0 && isFinite(bgMusic.duration) && resumeAt < bgMusic.duration - 1) {
+                bgMusic.currentTime = resumeAt;
+              }
+            } catch (_) {}
+            if (userWantsMusic) tryPlayMusic();
+          });
+        } catch (_) {}
+      }
+
+      if (bgMusic) {
+        bgMusic.loop = true;
+
+        bgMusic.addEventListener('playing', function () {
+          musicRetryCount = 0;
+          updateMusicUI(true);
+        });
+
+        bgMusic.addEventListener('pause', function () {
+          updateMusicUI(false);
+        });
+
+        bgMusic.addEventListener('timeupdate', function () {
+          if (bgMusic.currentTime > 0) {
+            lastMusicTime = bgMusic.currentTime;
+          }
+        });
+
+        // ป้องกันกรณี loop หยุดเมื่อจบเพลงบนบางบราวเซอร์ (เช่น HTTP 206 range request)
+        bgMusic.addEventListener('ended', function () {
+          if (!userWantsMusic) return;
+          lastMusicTime = 0;
+          bgMusic.currentTime = 0;
+          tryPlayMusic();
+        });
+
+        // กู้คืนอัตโนมัติหากการสตรีมไฟล์สะดุดหรือหลุดกลางคัน
+        bgMusic.addEventListener('stalled', function () {
+          if (!userWantsMusic || bgMusic.paused) return;
+          setTimeout(function () {
+            if (userWantsMusic && (bgMusic.readyState < 3 || bgMusic.paused)) {
+              recoverMusicPlayback();
+            }
+          }, 2500);
+        });
+
+        bgMusic.addEventListener('error', function () {
+          if (!userWantsMusic) return;
+          setTimeout(recoverMusicPlayback, 1500);
+        });
+
+        // เมื่อสลับกลับเข้ามาหน้าแท็บเดิม ให้เล่นเพลงต่ออัตโนมัติหากผู้ใช้ไม่ได้กดปิดเสียงไว้
+        document.addEventListener('visibilitychange', function () {
+          if (!document.hidden && userWantsMusic && bgMusic.paused) {
+            tryPlayMusic();
+          }
+        });
       }
 
       openCardBtn.addEventListener('click', function () {
@@ -2235,7 +2312,8 @@
 
       musicToggle.addEventListener('click', function () {
         if (!bgMusic) return;
-        if (isMusicPlaying) {
+        if (isMusicPlaying && !bgMusic.paused) {
+          userWantsMusic = false;
           bgMusic.pause();
           updateMusicUI(false);
         } else {
@@ -2310,9 +2388,9 @@
           'DTSTAMP:' + nowStamp,
           'DTSTART:20270117T001500Z',
           'DTEND:20270117T060000Z',
-          'SUMMARY:งานมงคลสมรส Anut & Chananda (โบว์ & อัน)',
+          'SUMMARY:งานมงคลสมรส Anut & Chananda (โบว์ & อ้น)',
           'LOCATION:บ้านเลขที่ 104 ต.น้ำทรง อ.พยุหะคีรี จ.นครสวรรค์ (ติดวัดคลองบางเดื่อ)',
-          'DESCRIPTION:ขอเรียนเชิญร่วมเป็นเกียรติในงานมงคลสมรส นางสาวชนันดา ศรีคงไทย (โบว์) และ นายอนุตร เรืองสว่าง (อัน)\\n07:15 น. พิธีสงฆ์\\n09:09 น. พิธีแห่ขันหมาก\\n10:09 น. พิธีผูกข้อมือ\\n11:00 น. ร่วมรับประทานอาหาร',
+          'DESCRIPTION:ขอเรียนเชิญร่วมเป็นเกียรติในงานมงคลสมรส นางสาวชนันดา ศรีคงไทย (โบว์) และ นายอนุตร เรืองสว่าง (อ้น)\\n07:15 น. พิธีสงฆ์\\n09:09 น. พิธีแห่ขันหมาก\\n10:09 น. พิธีผูกข้อมือ\\n11:00 น. ร่วมรับประทานอาหาร',
           'END:VEVENT',
           'END:VCALENDAR'
         ];
